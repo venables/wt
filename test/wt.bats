@@ -65,6 +65,60 @@ EOF
   export PATH="$TMP/bin:$PATH"
 }
 
+# Put a fake git-twig on PATH that logs its args, then runs stock
+# `git worktree add` with them (twig takes the same args after `new`).
+install_fake_twig() {
+  mkdir -p "$TMP/bin"
+  cat >"$TMP/bin/git-twig" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"$TMP/twig.log"
+[[ "\$1" == new ]] && shift
+exec git worktree add "\$@"
+EOF
+  chmod +x "$TMP/bin/git-twig"
+  export PATH="$TMP/bin:$PATH"
+}
+
+@test "create runs git-twig when it is on PATH" {
+  install_fake_twig
+  run wtout feat
+  [ "$status" -eq 0 ]
+  [ "$output" = "$TMP/repo.feat" ]
+  [ "$(cat "$TMP/twig.log")" = "new -b feat $TMP/repo.feat main" ]
+}
+
+@test "an existing local branch is checked out on the branch, not detached" {
+  git branch feat
+  run wtout feat
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$TMP/repo.feat" symbolic-ref --short HEAD)" = "feat" ]
+}
+
+@test "an existing local branch goes through git-twig with --detach" {
+  install_fake_twig
+  git branch feat
+  run wtout feat
+  [ "$status" -eq 0 ]
+  [ "$(cat "$TMP/twig.log")" = "new --detach $TMP/repo.feat refs/heads/feat" ]
+  [ "$(git -C "$TMP/repo.feat" symbolic-ref --short HEAD)" = "feat" ]
+}
+
+@test "a remote-only branch is created to track origin" {
+  git remote add origin "$TMP/origin.git"
+  git update-ref refs/remotes/origin/feat HEAD
+  run wtout feat
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$TMP/repo.feat" rev-parse --abbrev-ref '@{upstream}')" = "origin/feat" ]
+}
+
+@test "--base sets the start point of a new branch" {
+  git -c user.email=t@t.co -c user.name=t commit -q --allow-empty -m second
+  git branch old HEAD~1
+  run wtout -b old feat
+  [ "$status" -eq 0 ]
+  [ "$(git rev-parse feat)" = "$(git rev-parse old)" ]
+}
+
 @test "the bare shorthand creates a worktree at the guessed path" {
   run wtout feat
   [ "$status" -eq 0 ]

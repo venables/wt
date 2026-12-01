@@ -20,6 +20,10 @@ and then `cd` there by hand. Just `wt feature/login`.
 - **One hook** — a single `post-create` hook does everything project-specific:
   copy `.env`, run `pnpm install`, trust your `mise` config, seed a database.
   `wt` stays tiny; your hook does the rest.
+- **Lightweight worktrees** — if [git-twig](https://github.com/leostera/git-twig)
+  is installed, `wt` creates worktrees with it. New worktrees then share
+  unchanged files with an existing checkout (copy-on-write), so they use much
+  less disk. Without it, `wt` uses `git worktree add`.
 - **Shell-native** — a small wrapper auto-cds you into new worktrees and back
   out when you remove the one you're in.
 - **Read more** — [Why I built wt](https://venabl.es/wt) and
@@ -39,6 +43,21 @@ brew install venables/tap/wt
 curl -o /usr/local/bin/wt https://raw.githubusercontent.com/venables/wt/main/bin/wt
 chmod +x /usr/local/bin/wt
 ```
+
+### Optional: git-twig
+
+Install [git-twig](https://github.com/leostera/git-twig) to make new worktrees
+share files with an existing checkout. `wt` uses it when `git-twig` is on your
+`PATH`:
+
+```sh
+brew tap leostera/git-twig https://github.com/leostera/git-twig
+brew install leostera/git-twig/git-twig
+```
+
+Twig shares files on macOS (APFS), Linux (XFS, Btrfs) and Windows (ReFS). On
+other filesystems it runs `git worktree add` itself. Set `TWIG_TRACE=1` to see
+what it did.
 
 ## Shell Setup (auto-cd)
 
