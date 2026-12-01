@@ -5,6 +5,23 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **git-twig support.** When [git-twig](https://github.com/leostera/git-twig) is
+  on `PATH`, `wt <branch>` creates the worktree with `git-twig new`. The new
+  worktree shares unchanged files with an existing checkout (copy-on-write),
+  so it uses much less disk. Without twig, `wt` uses `git worktree add` as
+  before.
+
+### Changed
+
+- An existing local branch is now checked out detached and then switched to,
+  and an origin branch gets its upstream set after creation instead of with
+  `--track`. Twig shares files only for `-b` and `--detach`, so all three
+  create paths now get copy-on-write. The result is the same as before.
+
 ## [0.7.1]
 
 ### Fixed

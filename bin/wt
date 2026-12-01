@@ -24,6 +24,10 @@ Options for create:
   --version             Show version
   --help, -h            Show help
 
+If git-twig (https://github.com/leostera/git-twig) is on PATH, wt creates
+worktrees with it, so they share unchanged files with an existing checkout.
+Otherwise wt uses git worktree add.
+
 A single \$WT_HOOKS_DIR/post-create hook (default: ~/.config/wt/hooks) runs after
 a worktree is created, if present and executable. It receives these env vars:
   WT_PATH WT_BRANCH WT_REPO_ROOT WT_REPO_NAME
@@ -85,6 +89,17 @@ resolve_worktree() {
   return 1
 }
 
+# Run `git worktree add` with the given args, through git-twig when it is
+# installed. Twig accepts the same args after `new` and shares unchanged files
+# with an existing checkout (copy-on-write) instead of writing a full copy.
+worktree_add() {
+  if command -v git-twig >/dev/null 2>&1; then
+    git-twig new "$@" >&2
+  else
+    git worktree add "$@" >&2
+  fi
+}
+
 # ---------- hook ----------
 
 run_post_create() {
@@ -140,13 +155,19 @@ cmd_create() {
   # slashes in the branch are slugified to hyphens for a valid path segment.
   : "${path:=$(dirname "$repo_root")/${repo_name}.${branch//\//-}}"
 
+  # git-twig shares files only for -b and --detach; other forms fall back to a
+  # full copy. So an existing branch is checked out detached at its tip, then
+  # attached (same commit, no files change), and an origin branch gets its
+  # upstream set after creation instead of through --track.
   if git show-ref --verify --quiet "refs/heads/$branch"; then
-    git worktree add "$path" "$branch" >&2
+    worktree_add --detach "$path" "refs/heads/$branch"
+    git -C "$path" switch -q "$branch" >&2
   elif git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
-    git worktree add --track -b "$branch" "$path" "origin/$branch" >&2
+    worktree_add -b "$branch" "$path" "origin/$branch"
+    git branch --set-upstream-to="origin/$branch" "$branch" >&2
   else
     : "${base:=$(git branch --show-current)}"
-    git worktree add -b "$branch" "$path" "$base" >&2
+    worktree_add -b "$branch" "$path" "$base"
   fi
 
   [[ "$no_hook" == false ]] && run_post_create "$path" "$branch"
